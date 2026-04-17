@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Small One's</title>
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0d0b;
+    --surface: #161512;
+    --border: #2a2720;
+    --gold: #c9a84c;
+    --gold-dim: #8a6e30;
+    --cream: #e8dfc8;
+    --cream-dim: #9a9282;
+    --red: #a84c4c;
+    --teal: #4c8a7e;
+    --marker-bar: #c9a84c;
+    --marker-restaurant: #a84c4c;
+    --marker-cafe: #4c8a7e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--cream);
+    font-family: 'Playfair Display', serif;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  #map {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ── HEADER ── */
+  #header {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  #header h1 {
+    font-family: 'Playfair Display', serif;
+    font-weight: 300;
+    font-size: 13px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+  }
+
+  #header .title-main {
+    font-family: 'Playfair Display', serif;
+    font-weight: 300;
+    font-style: normal;
+    font-size: 32px;
+    color: var(--cream);
+    letter-spacing: 0.05em;
+    line-height: 1;
+    margin-top: 2px;
+  }
+
+  /* ── FILTERS ── */
+  #filters {
+    position: absolute;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: rgba(14,13,11,0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    padding: 10px 16px;
+    border-radius: 2px;
+  }
+
+  .filter-btn {
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 1px;
+  }
+
+  .filter-btn:hover { color: var(--cream); border-color: var(--border); }
+
+  .filter-btn.active-all   { color: var(--cream);   border-color: var(--cream-dim);   }
+  .filter-btn.active-bar   { color: var(--gold);     border-color: var(--gold-dim);    }
+  .filter-btn.active-restaurant { color: var(--red); border-color: #6e3030;            }
+  .filter-btn.active-cafe  { color: var(--teal);    border-color: #2e5e56;            }
+
+  .filter-divider {
+    width: 1px;
+    height: 16px;
+    background: var(--border);
+  }
+
+  #tag-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  #tag-search {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--cream);
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    padding: 6px 28px 6px 12px;
+    border-radius: 1px;
+    outline: none;
+    width: 140px;
+    transition: all 0.2s;
+  }
+
+  #tag-search::placeholder { color: var(--cream-dim); }
+  #tag-search:focus { border-color: var(--gold-dim); width: 180px; }
+
+  #tag-search-clear {
+    position: absolute;
+    right: 8px;
+    background: none;
+    border: none;
+    color: var(--cream-dim);
+    cursor: pointer;
+    font-size: 12px;
+    padding: 0;
+    display: none;
+    line-height: 1;
+  }
+
+  #active-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .active-tag-chip {
+    font-family: 'Playfair Display', serif;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+    border: 1px solid var(--gold-dim);
+    padding: 4px 8px 4px 10px;
+    border-radius: 1px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: default;
+  }
+
+  .active-tag-chip button {
+    background: none;
+    border: none;
+    color: var(--gold-dim);
+    cursor: pointer;
+    font-size: 11px;
+    padding: 0;
+    line-height: 1;
+    transition: color 0.15s;
+  }
+
+  .active-tag-chip button:hover { color: var(--gold); }
+
+  /* ── COUNT ── */
+  #count {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    z-index: 10;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--cream-dim);
+    text-transform: uppercase;
+  }
+
+  #count span {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 300;
+    color: var(--gold);
+    display: block;
+    text-align: right;
+    line-height: 1;
+  }
+
+  /* ── DETAIL PANEL ── */
+  #panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 360px;
+    height: 100%;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    z-index: 20;
+    transform: translateX(100%);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #panel.open {
+    transform: translateX(0);
+  }
+
+  #panel-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: none;
+    border: none;
+    color: var(--cream-dim);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    transition: color 0.2s;
+    font-family: 'Playfair Display', serif;
+    z-index: 2;
+  }
+  #panel-close:hover { color: var(--cream); }
+
+  #panel-edit {
+    position: absolute;
+    top: 20px;
+    right: 48px;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--cream-dim);
+    cursor: pointer;
+    font-family: 'Playfair Display', serif;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 5px 10px;
+    border-radius: 1px;
+    transition: all 0.2s;
+    z-index: 2;
+  }
+  #panel-edit:hover { color: var(--gold); border-color: var(--gold-dim); }
+
+  #panel-content {
+    padding: 48px 36px 36px;
+    overflow-y: auto;
+    flex: 1;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .panel-category {
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .cat-bar        { color: var(--gold); }
+  .cat-restaurant { color: var(--red); }
+  .cat-cafe       { color: var(--teal); }
+
+  .panel-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 36px;
+    font-weight: 300;
+    font-style: normal;
+    color: var(--cream);
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+
+  .panel-neighbourhood {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    margin-bottom: 28px;
+  }
+
+  .panel-divider {
+    width: 40px;
+    height: 1px;
+    background: var(--border);
+    margin-bottom: 24px;
+  }
+
+  .panel-commentary {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    font-weight: 300;
+    font-style: normal;
+    line-height: 1.65;
+    color: var(--cream);
+    margin-bottom: 32px;
+  }
+
+  .panel-vibes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 32px;
+  }
+
+  .vibe-tag {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 1px;
+  }
+
+  .panel-prices-label {
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    margin-bottom: 14px;
+  }
+
+  .price-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .price-row:first-of-type { border-top: 1px solid var(--border); }
+
+  .price-item {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--cream);
+  }
+
+  .price-value {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--gold);
+  }
+
+  /* ── MAPBOX MARKER ── */
+  .marker {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    position: relative;
+  }
+
+  .marker:hover, .marker.active {
+    transform: scale(1.6);
+  }
+
+  .marker-bar {
+    background: var(--marker-bar);
+    border-color: var(--marker-bar);
+    box-shadow: 0 0 8px rgba(201,168,76,0.5);
+  }
+  .marker-bar:hover, .marker-bar.active {
+    box-shadow: 0 0 16px rgba(201,168,76,0.8);
+  }
+
+  .marker-restaurant {
+    background: var(--marker-restaurant);
+    border-color: var(--marker-restaurant);
+    box-shadow: 0 0 8px rgba(168,76,76,0.5);
+  }
+  .marker-restaurant:hover, .marker-restaurant.active {
+    box-shadow: 0 0 16px rgba(168,76,76,0.8);
+  }
+
+  .marker-cafe {
+    background: var(--marker-cafe);
+    border-color: var(--marker-cafe);
+    box-shadow: 0 0 8px rgba(76,138,126,0.5);
+  }
+  .marker-cafe:hover, .marker-cafe.active {
+    box-shadow: 0 0 16px rgba(76,138,126,0.8);
+  }
+
+  /* ── HOVER TOOLTIP ── */
+  #tooltip {
+    position: fixed;
+    z-index: 100;
+    background: rgba(14,13,11,0.95);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    padding: 14px 18px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    min-width: 180px;
+    border-radius: 1px;
+  }
+
+  #tooltip.visible { opacity: 1; }
+
+  .tooltip-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-style: normal;
+    color: var(--cream);
+    margin-bottom: 2px;
+  }
+
+  .tooltip-cat {
+    font-size: 8px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .tooltip-price-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 3px 0;
+  }
+
+  .tooltip-price-item {
+    font-size: 10px;
+    color: var(--cream-dim);
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+  }
+
+  .tooltip-price-val {
+    font-size: 10px;
+    color: var(--gold);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── ADD BUTTON ── */
+  #add-btn {
+    position: absolute;
+    top: 24px;
+    left: 24px;
+    z-index: 10;
+    background: rgba(14,13,11,0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    color: var(--cream-dim);
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 10px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 1px;
+  }
+  #add-btn:hover { color: var(--gold); border-color: var(--gold-dim); }
+
+  /* ── ADD MODAL ── */
+  #add-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: rgba(14,13,11,0.7);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+
+  #add-modal.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    width: 520px;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 40px;
+    border-radius: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .modal-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 300;
+    font-style: normal;
+    color: var(--cream);
+    margin-bottom: 28px;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .form-group label {
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+  }
+
+  .form-group input,
+  .form-group textarea,
+  .form-group select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--cream);
+    font-family: 'Playfair Display', serif;
+    font-size: 12px;
+    padding: 10px 12px;
+    border-radius: 1px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  .form-group input:focus,
+  .form-group textarea:focus,
+  .form-group select:focus {
+    border-color: var(--gold-dim);
+  }
+
+  .form-group textarea { resize: vertical; min-height: 80px; }
+
+  .form-group select option { background: var(--bg); }
+
+  .items-section-label {
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    margin-bottom: 10px;
+    margin-top: 6px;
+  }
+
+  #items-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+
+  .item-row {
+    display: grid;
+    grid-template-columns: 1fr 80px 28px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .item-row input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--cream);
+    font-family: 'Playfair Display', serif;
+    font-size: 12px;
+    padding: 8px 10px;
+    border-radius: 1px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  .item-row input:focus { border-color: var(--gold-dim); }
+
+  .item-remove {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--cream-dim);
+    cursor: pointer;
+    font-size: 14px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1px;
+    transition: all 0.2s;
+    font-family: 'Playfair Display', serif;
+  }
+  .item-remove:hover { color: var(--red); border-color: var(--red); }
+
+  #add-item-btn {
+    background: none;
+    border: 1px dashed var(--border);
+    color: var(--cream-dim);
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 8px;
+    cursor: pointer;
+    width: 100%;
+    border-radius: 1px;
+    transition: all 0.2s;
+    margin-bottom: 24px;
+  }
+  #add-item-btn:hover { color: var(--gold); border-color: var(--gold-dim); }
+
+  .modal-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .btn-cancel {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--cream-dim);
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 12px 20px;
+    cursor: pointer;
+    border-radius: 1px;
+    transition: all 0.2s;
+  }
+  .btn-cancel:hover { color: var(--cream); }
+
+  .btn-save {
+    background: var(--gold);
+    border: 1px solid var(--gold);
+    color: var(--bg);
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 12px 28px;
+    cursor: pointer;
+    border-radius: 1px;
+    transition: all 0.2s;
+    flex: 1;
+  }
+  .btn-save:hover { background: #d4b05a; border-color: #d4b05a; }
+
+  /* ── LEGEND ── */
+  #legend {
+    position: absolute;
+    bottom: 32px;
+    left: 24px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div id="header">
+  <div class="title-main">Small One's</div>
+
+</div>
+
+<div id="count">
+  <span id="count-num">0</span>
+  places
+</div>
+
+<button id="add-btn">+ Add Place</button>
+
+<div id="filters">
+  <button class="filter-btn active-all" data-filter="all">All</button>
+  <div class="filter-divider"></div>
+  <button class="filter-btn" data-filter="bar">Bars</button>
+  <button class="filter-btn" data-filter="restaurant">Restaurants</button>
+  <button class="filter-btn" data-filter="cafe">Cafés</button>
+  <div class="filter-divider"></div>
+  <div id="tag-search-wrap">
+    <input type="text" id="tag-search" placeholder="Search tags...">
+    <button id="tag-search-clear">✕</button>
+  </div>
+  <div id="active-tags"></div>
+</div>
+
+<div id="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#c9a84c"></div>Bar</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#a84c4c"></div>Restaurant</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#4c8a7e"></div>Café</div>
+</div>
+
+<div id="tooltip">
+  <div class="tooltip-name" id="tt-name"></div>
+  <div class="tooltip-cat" id="tt-cat"></div>
+  <div id="tt-prices"></div>
+</div>
+
+<div id="panel">
+  <button id="panel-edit">Edit</button>
+  <button id="panel-close">✕</button>
+  <div id="panel-content"></div>
+</div>
+
+<div id="add-modal">
+  <div class="modal-box">
+    <div class="modal-title">Add a place</div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="f-name" placeholder="Bar Raval">
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select id="f-category">
+          <option value="bar">Bar</option>
+          <option value="restaurant">Restaurant</option>
+          <option value="cafe">Café</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Neighbourhood</label>
+        <input type="text" id="f-neighbourhood" placeholder="Little Italy">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Tags (comma separated)</label>
+      <textarea id="f-tags" placeholder="mexican, patio, karaoke, wine bar" style="min-height:80px;"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Commentary</label>
+      <textarea id="f-commentary" placeholder="What makes this place worth knowing about..."></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Street Address</label>
+      <div style="display:flex;gap:8px;align-items:stretch;">
+        <input type="text" id="f-address" placeholder="486 College St, Toronto" style="flex:1;">
+        <button id="geocode-btn" style="background:var(--bg);border:1px solid var(--border);color:var(--cream-dim);font-family:'Playfair Display',serif;font-size:10px;letter-spacing:0.15em;padding:0 14px;cursor:pointer;border-radius:1px;white-space:nowrap;transition:all 0.2s;">Locate</button>
+      </div>
+      <div id="geocode-status" style="font-size:9px;letter-spacing:0.1em;color:var(--cream-dim);margin-top:6px;min-height:14px;"></div>
+    </div>
+
+    <div class="items-section-label">Price list</div>
+    <div id="items-list"></div>
+    <button id="add-item-btn">+ Add item</button>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" id="modal-cancel">Cancel</button>
+      <button class="btn-save" id="modal-save">Save Place</button>
+    </div>
+  </div>
+</div>
+
+<script>
+mapboxgl.accessToken = 'pk.eyJ1IjoiY2Ftc2xvYW4iLCJhIjoiY21vMXRtZTRuMG9mcjJyb3lpcXQzMHZzYyJ9.HnWjSxWZOFOnCLjQKLBJUA';
+
+// ── DATA ──────────────────────────────────────────────────────────────────────
+let places = [];
+
+let nextId = places.length + 1;
+let activeFilter = 'all';
+let activeTags = [];
+let activeMarkerEl = null;
+const markers = [];
+
+// ── MAP INIT ──────────────────────────────────────────────────────────────────
+const map = new mapboxgl.Map({
+  container: 'map',
+  style: 'mapbox://styles/mapbox/dark-v11',
+  center: [-79.3956, 43.6532],
+  zoom: 13,
+  pitch: 0,
+  bearing: 0
+});
+
+map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'bottom-right');
+
+// Right-click to copy coords (helper for adding places)
+map.on('contextmenu', (e) => {
+  const { lng, lat } = e.lngLat;
+  navigator.clipboard.writeText(`${lat.toFixed(6)}, ${lng.toFixed(6)}`).catch(() => {});
+  // Flash message
+  const msg = document.createElement('div');
+  msg.textContent = `Copied: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+  msg.style.cssText = `position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(14,13,11,0.9);border:1px solid #2a2720;color:#e8dfc8;font-family:'Playfair Display',serif;font-size:10px;letter-spacing:.15em;padding:8px 16px;border-radius:1px;z-index:999;pointer-events:none;`;
+  document.body.appendChild(msg);
+  setTimeout(() => msg.remove(), 2000);
+});
+
+// ── TOOLTIP ───────────────────────────────────────────────────────────────────
+const tooltip = document.getElementById('tooltip');
+const ttName  = document.getElementById('tt-name');
+const ttCat   = document.getElementById('tt-cat');
+const ttPrices = document.getElementById('tt-prices');
+
+document.addEventListener('mousemove', (e) => {
+  tooltip.style.left = (e.clientX + 16) + 'px';
+  tooltip.style.top  = (e.clientY - 10) + 'px';
+});
+
+function showTooltip(place) {
+  ttName.textContent = place.name;
+  ttCat.textContent  = place.category;
+  ttCat.className    = `tooltip-cat cat-${place.category}`;
+
+  ttPrices.innerHTML = place.items.map(i =>
+    `<div class="tooltip-price-row">
+      <span class="tooltip-price-item">${i.name}</span>
+      <span class="tooltip-price-val">${i.price}</span>
+    </div>`
+  ).join('');
+
+  tooltip.classList.add('visible');
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+// ── PANEL ─────────────────────────────────────────────────────────────────────
+const panel        = document.getElementById('panel');
+const panelContent = document.getElementById('panel-content');
+const panelClose   = document.getElementById('panel-close');
+
+function openPanel(place) {
+  panelContent.dataset.placeId = place.id;
+  panelContent.innerHTML = `
+    <div class="panel-category cat-${place.category}">${place.category}</div>
+    <div class="panel-name">${place.name}</div>
+    <div class="panel-neighbourhood">${place.neighbourhood}</div>
+    <div class="panel-divider"></div>
+    ${place.commentary && place.commentary !== 'No notes yet.' ? `<div class="panel-commentary">${place.commentary}</div>` : ''}
+    ${place.tags && place.tags.length > 0 ? `
+    <div class="panel-prices-label" style="margin-bottom:10px;margin-top:20px;">Tags</div>
+    <div class="panel-vibes">${place.tags.map(t => `<span class="vibe-tag" style="color:var(--gold-dim);border-color:#3a3020;cursor:pointer;" data-tag="${t}">${t}</span>`).join('')}</div>
+    ` : ''}
+    <div class="panel-prices-label">Price guide</div>
+    ${place.items.map(i =>
+      `<div class="price-row">
+        <span class="price-item">${i.name}</span>
+        <span class="price-value">${i.price}</span>
+      </div>`
+    ).join('')}
+  `;
+  panel.classList.add('open');
+
+  // Clicking a tag chip in the panel adds it to active filters
+  panelContent.querySelectorAll('[data-tag]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const tag = chip.dataset.tag;
+      if (!activeTags.includes(tag)) {
+        activeTags.push(tag);
+        renderActiveTags();
+        renderMarkers();
+      }
+    });
+  });
+}
+
+panelClose.addEventListener('click', () => {
+  panel.classList.remove('open');
+  if (activeMarkerEl) {
+    activeMarkerEl.classList.remove('active');
+    activeMarkerEl = null;
+  }
+});
+
+document.getElementById('panel-edit').addEventListener('click', () => {
+  const id = parseInt(panelContent.dataset.placeId);
+  const place = places.find(p => p.id === id);
+  if (place) openModalForEdit(place);
+});
+
+// ── MARKERS ───────────────────────────────────────────────────────────────────
+function createMarker(place) {
+  const el = document.createElement('div');
+  el.className = `marker marker-${place.category}`;
+  el.dataset.id = place.id;
+  el.dataset.category = place.category;
+
+  el.addEventListener('mouseenter', () => showTooltip(place));
+  el.addEventListener('mouseleave', hideTooltip);
+
+  el.addEventListener('click', () => {
+    hideTooltip();
+    if (activeMarkerEl) activeMarkerEl.classList.remove('active');
+    el.classList.add('active');
+    activeMarkerEl = el;
+    openPanel(place);
+    map.flyTo({ center: place.coords, speed: 0.8 });
+  });
+
+  const marker = new mapboxgl.Marker({ element: el })
+    .setLngLat(place.coords)
+    .addTo(map);
+
+  markers.push({ marker, el, place });
+  return { marker, el };
+}
+
+function renderMarkers() {
+  markers.forEach(m => m.marker.remove());
+  markers.length = 0;
+
+  // Category filter
+  let filtered = activeFilter === 'all'
+    ? places
+    : places.filter(p => p.category === activeFilter);
+
+  // Tag filter — union, sorted by match count descending
+  if (activeTags.length > 0) {
+    filtered = filtered
+      .map(p => {
+        const pTags = (p.tags || []).map(t => t.toLowerCase());
+        const matches = activeTags.filter(t => pTags.includes(t)).length;
+        return { place: p, matches };
+      })
+      .filter(({ matches }) => matches > 0)
+      .sort((a, b) => b.matches - a.matches)
+      .map(({ place }) => place);
+  }
+
+  filtered.forEach(p => createMarker(p));
+  document.getElementById('count-num').textContent = filtered.length;
+}
+
+// ── FILTERS ───────────────────────────────────────────────────────────────────
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => {
+      b.className = 'filter-btn';
+    });
+    activeFilter = btn.dataset.filter;
+    btn.classList.add(`active-${activeFilter}`);
+    panel.classList.remove('open');
+    if (activeMarkerEl) { activeMarkerEl.classList.remove('active'); activeMarkerEl = null; }
+    renderMarkers();
+  });
+});
+
+// ── TAG SEARCH ────────────────────────────────────────────────────────────────
+const tagSearch    = document.getElementById('tag-search');
+const tagClear     = document.getElementById('tag-search-clear');
+const activeTagsEl = document.getElementById('active-tags');
+
+function renderActiveTags() {
+  activeTagsEl.innerHTML = activeTags.map(tag => `
+    <div class="active-tag-chip">
+      ${tag}
+      <button data-tag="${tag}">✕</button>
+    </div>
+  `).join('');
+
+  activeTagsEl.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeTags = activeTags.filter(t => t !== btn.dataset.tag);
+      renderActiveTags();
+      renderMarkers();
+    });
+  });
+}
+
+tagSearch.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ',') {
+    e.preventDefault();
+    const val = tagSearch.value.trim().toLowerCase().replace(/,$/, '');
+    if (val && !activeTags.includes(val)) {
+      activeTags.push(val);
+      renderActiveTags();
+      renderMarkers();
+    }
+    tagSearch.value = '';
+    tagClear.style.display = 'none';
+  }
+});
+
+tagSearch.addEventListener('input', () => {
+  tagClear.style.display = tagSearch.value ? 'block' : 'none';
+});
+
+tagClear.addEventListener('click', () => {
+  tagSearch.value = '';
+  tagClear.style.display = 'none';
+  tagSearch.focus();
+});
+
+
+const addModal   = document.getElementById('add-modal');
+const itemsList  = document.getElementById('items-list');
+const modalTitle = document.querySelector('.modal-title');
+let itemCount    = 0;
+let editingId    = null;
+
+function addItemRow(name = '', price = '') {
+  itemCount++;
+  const row = document.createElement('div');
+  row.className = 'item-row';
+  row.innerHTML = `
+    <input type="text" placeholder="Item name" value="${name}">
+    <input type="text" placeholder="$0" value="${price}">
+    <button class="item-remove">−</button>
+  `;
+  row.querySelector('.item-remove').addEventListener('click', () => row.remove());
+  itemsList.appendChild(row);
+}
+
+function openModalForAdd() {
+  editingId = null;
+  modalTitle.textContent = 'Add a place';
+  itemsList.innerHTML = '';
+  itemCount = 0;
+  addItemRow();
+  ['f-name','f-neighbourhood','f-commentary','f-address','f-tags'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('geocode-btn').dataset.lat = '';
+  document.getElementById('geocode-btn').dataset.lng = '';
+  document.getElementById('geocode-status').textContent = '';
+  document.getElementById('f-category').value = 'bar';
+  addModal.classList.add('open');
+}
+
+function openModalForEdit(place) {
+  editingId = place.id;
+  modalTitle.textContent = 'Edit place';
+  itemsList.innerHTML = '';
+  itemCount = 0;
+
+  document.getElementById('f-name').value         = place.name;
+  document.getElementById('f-category').value     = place.category;
+  document.getElementById('f-neighbourhood').value = place.neighbourhood;
+  document.getElementById('f-tags').value          = (place.tags || []).join(', ');
+  document.getElementById('f-commentary').value    = place.commentary !== 'No notes yet.' ? place.commentary : '';
+  document.getElementById('f-address').value       = '';
+
+  // Pre-load coords from existing place
+  const btn = document.getElementById('geocode-btn');
+  btn.dataset.lat = place.coords[1];
+  btn.dataset.lng = place.coords[0];
+  document.getElementById('geocode-status').textContent = 'Using saved location — re-locate to change address.';
+  document.getElementById('geocode-status').style.color = 'var(--cream-dim)';
+
+  (place.items || []).forEach(i => addItemRow(i.name, i.price));
+  if (place.items.length === 0) addItemRow();
+
+  addModal.classList.add('open');
+}
+
+document.getElementById('add-btn').addEventListener('click', openModalForAdd);
+
+document.getElementById('add-item-btn').addEventListener('click', () => addItemRow());
+
+document.getElementById('modal-cancel').addEventListener('click', () => {
+  addModal.classList.remove('open');
+});
+
+addModal.addEventListener('click', (e) => {
+  if (e.target === addModal) addModal.classList.remove('open');
+});
+
+document.getElementById('geocode-btn').addEventListener('click', async () => {
+  const address = document.getElementById('f-address').value.trim();
+  const status  = document.getElementById('geocode-status');
+  if (!address) return;
+  status.textContent = 'Locating...';
+  status.style.color = 'var(--cream-dim)';
+  try {
+    const res = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(address)}.json?access_token=${mapboxgl.accessToken}&country=ca&limit=1`);
+    const data = await res.json();
+    if (data.features && data.features.length > 0) {
+      const [lng, lat] = data.features[0].center;
+      document.getElementById('geocode-btn').dataset.lat = lat;
+      document.getElementById('geocode-btn').dataset.lng = lng;
+      status.textContent = `Found: ${data.features[0].place_name}`;
+      status.style.color = 'var(--teal)';
+    } else {
+      status.textContent = 'Address not found. Try adding "Toronto" to the query.';
+      status.style.color = 'var(--red)';
+    }
+  } catch(e) {
+    status.textContent = 'Geocoding failed. Check your connection.';
+    status.style.color = 'var(--red)';
+  }
+});
+
+document.getElementById('modal-save').addEventListener('click', () => {
+  const name    = document.getElementById('f-name').value.trim();
+  const cat     = document.getElementById('f-category').value;
+  const neigh   = document.getElementById('f-neighbourhood').value.trim();
+  const tagStr  = document.getElementById('f-tags').value;
+  const comm    = document.getElementById('f-commentary').value.trim();
+  const btn     = document.getElementById('geocode-btn');
+  const lat     = parseFloat(btn.dataset.lat);
+  const lng     = parseFloat(btn.dataset.lng);
+
+  if (!name) { alert('Name is required.'); return; }
+  if (isNaN(lat) || isNaN(lng)) { alert('Please locate the address first by clicking Locate.'); return; }
+
+  const items = Array.from(itemsList.querySelectorAll('.item-row')).map(row => {
+    const inputs = row.querySelectorAll('input');
+    return { name: inputs[0].value.trim(), price: inputs[1].value.trim() };
+  }).filter(i => i.name);
+
+  if (editingId !== null) {
+    // Update existing place in-place
+    const idx = places.findIndex(p => p.id === editingId);
+    if (idx !== -1) {
+      places[idx] = {
+        ...places[idx],
+        name,
+        category: cat,
+        neighbourhood: neigh || 'Toronto',
+        coords: [lng, lat],
+        commentary: comm || 'No notes yet.',
+        tags: tagStr ? tagStr.split(',').map(t => t.trim().toLowerCase()).filter(Boolean) : [],
+        items
+      };
+      addModal.classList.remove('open');
+      renderMarkers();
+      openPanel(places[idx]);
+      panel.classList.add('open');
+    }
+  } else {
+    // Add new place
+    const place = {
+      id: nextId++,
+      name,
+      category: cat,
+      neighbourhood: neigh || 'Toronto',
+      coords: [lng, lat],
+      commentary: comm || 'No notes yet.',
+      tags: tagStr ? tagStr.split(',').map(t => t.trim().toLowerCase()).filter(Boolean) : [],
+      items
+    };
+    places.push(place);
+    addModal.classList.remove('open');
+    renderMarkers();
+    map.flyTo({ center: place.coords, zoom: 14, speed: 0.9 });
+  }
+});
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+map.on('load', () => {
+  renderMarkers();
+});
+</script>
+</body>
+</html>
